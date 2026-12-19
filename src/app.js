@@ -2,6 +2,8 @@ import './style.css';
 import { STORAGE_KEY, freshState, MAX_SCORE, newId, ratings, remaining, availablePies, placeOrder, addScore, publish, leaderboard, validateState } from './model.js';
 
 const app = document.querySelector('#app');
+const HOST_PIN = '555';
+let hostUnlocked = false;
 let state = freshState(), storageError = '', loadError = false, notice = '', dialog = null, selectedOrder = null, selectedScore = null;
 try { const saved = localStorage.getItem(STORAGE_KEY); if (saved) { const parsed = JSON.parse(saved); state = validateState(parsed); if (parsed.version === 1 && ratings(state).length) notice = 'Scoring is now out of five. Previous /10 scores have been halved and rounded up.'; } }
 catch { loadError = true; storageError = 'Your saved data could not be read. Restore a backup in Host setup, or download the stored data before starting again.'; }
@@ -50,6 +52,7 @@ function resultsPage() {
   return heading(state.finished ? 'THE BIG REVEAL' : 'A LITTLE SUSPENSE', state.finished ? 'A star is baked.' : 'The proof is in the pastry.', state.finished ? 'The tasting is finished. The sources are revealed. Here’s how your pies stacked up.' : 'The leaderboard refreshes after every three individual pie ratings.', `<span class="status-pill">${state.finished ? 'Final results' : 'Live · batch updates'}</span>`) + `<div class="results-meta"><span><strong>${state.published.length}</strong> published ratings</span><span><strong>${rows.filter(r => r.count).length}</strong> pies rated</span><span>Ranked by average · equal averages share a place</span></div>${hasScores ? `<section class="leaderboard">${rows.map((p, index) => { if (p.average !== previous) rank = index + 1; previous = p.average; return `<article class="result-row ${p.average === best ? 'leader' : ''}"><span class="rank">${p.count ? String(rank).padStart(2, '0') : '—'}</span><span class="pie-badge">${p.number}</span><div class="result-name"><h2>${state.finished ? e(p.source) : `Mystery pie ${p.number}`}${p.average === best ? '<span class="winner-label">✦ ' + (state.finished ? 'WINNER' : 'LEADING THE WAY') + '</span>' : ''}</h2><p>${p.count} ${p.count === 1 ? 'rating' : 'ratings'}${state.finished ? ` · Plate ${p.number}` : ' · source under wraps'}</p></div><div class="score-bar" aria-hidden="true"><span style="width:${(p.average ?? 0) / MAX_SCORE * 100}%"></span></div><strong class="average">${p.average === null ? '—' : p.average.toFixed(2)}<small>/ 5</small></strong></article>`; }).join('')}</section>` : empty('Good things come to those who taste', state.finished ? 'No scores were submitted in this challenge.' : 'The first results will appear after three pie ratings. Keep tasting!')}<div class="results-note">✧ &nbsp; ${state.finished ? 'Thank you to every taster. Same time next Christmas?' : 'Pie sources stay a secret until the host finishes the challenge.'}</div>`;
 }
 function setupPage() {
+  if (!hostUnlocked) return heading('FOR THE HOST', 'A little privacy, please.', 'Enter the host PIN to open setup and reveal the pie sources.') + `<section class="card host-pin-card"><form id="host-pin-form"><label for="host-pin">Host PIN</label><input id="host-pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" required autocomplete="off" aria-describedby="host-pin-help host-pin-error"/><p id="host-pin-help" class="hint">Host setup locks again whenever you leave this page.</p><p id="host-pin-error" class="pin-error" role="alert" hidden></p><button class="button primary full" type="submit">Unlock Host setup</button></form></section>`;
   const used = state.orders.length > 0;
   return heading('FOR THE HOST', 'Set the table.', 'This screen reveals the sources. Keep it away from curious tasters.') + `<div class="setup-layout"><section class="card"><h2>The mystery pie collection</h2><p class="muted">Use the same numbers on your plates. Quantities are individual whole pies.</p><form id="title-form" class="title-form"><label for="challenge-title">Challenge name</label><div class="inline"><input id="challenge-title" name="title" value="${e(state.title)}" maxlength="80" required/><button class="button secondary">Save</button></div></form><h3 class="challenge-title">${e(state.title)}</h3>${state.pies.length ? `<div class="stock-table"><div class="stock-row table-heading"><span>Plate</span><span>Source</span><span>Total / left</span><span></span></div>${state.pies.map(p => `<div class="stock-row"><span class="pie-badge small">${p.number}</span><strong>${e(p.source)}</strong><span>${p.quantity} / <b>${remaining(state, p.id)}</b></span><button class="text-button" data-action="edit-pie" data-id="${e(p.id)}" ${state.finished ? 'disabled' : ''}>Edit</button></div>`).join('')}</div>` : '<p class="muted">No pies yet. Add your first source below.</p>'}${!state.finished ? `<form id="pie-form" class="pie-form"><div><label for="pie-number">Plate no.</label><input id="pie-number" name="number" type="number" min="1" max="999" value="${Math.max(0, ...state.pies.map(p => p.number)) + 1}" required/></div><div><label for="pie-source">Source / description</label><input id="pie-source" name="source" placeholder="e.g. Tesco Finest" maxlength="100" required/></div><div><label for="pie-quantity">Quantity</label><input id="pie-quantity" name="quantity" type="number" min="1" max="10000" value="6" required/></div><button class="button primary" type="submit">Add pie +</button></form>` : ''}<p class="hint">Stock is reserved when an order is placed. Cancelling a pending order returns its pies. ${used ? 'Plate numbers and sources are locked once ordering starts; you can still adjust total stock.' : 'You can change sources and numbers until the first order.'}</p></section><aside><section class="card host-tools"><p class="eyebrow">PARTY AT A GLANCE</p><div class="stats"><div><strong>${state.orders.filter(o => o.status !== 'cancelled').length}</strong><span>orders</span></div><div><strong>${ratings(state).length}</strong><span>ratings</span></div><div><strong>${state.pies.reduce((n, p) => n + remaining(state, p.id), 0)}</strong><span>pies left</span></div></div><button class="button primary full" data-action="finish" ${state.finished || !state.pies.length ? 'disabled' : ''}>${state.finished ? 'Challenge finished ✓' : 'Finish & reveal sources'}</button><p class="hint">Finishing publishes all remaining ratings and closes ordering and scoring.</p></section><section class="card host-tools"><h2>Keep your tasting safe</h2><p class="muted">Saved automatically in this browser on this iPad. Use a normal tab, and keep a backup before clearing browser data.</p><button class="button secondary full" data-action="export">Download backup</button><label class="button secondary full file-label">Restore backup<input type="file" id="import-file" accept="application/json,.json"/></label>${loadError ? '<button class="text-button full" data-action="export-raw">Download unreadable stored data</button>' : ''}<button class="text-button danger full" data-action="reset">Start a new challenge</button></section></aside></div>`;
 }
@@ -59,6 +62,21 @@ function dialogHTML() {
 function openDialog(options) { dialog = options; render(); }
 function download(value, name) { const a = document.createElement('a'); const url = URL.createObjectURL(new Blob([value], { type: 'application/json' })); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 2000); }
 function bindForms() {
+  document.querySelector('#host-pin-form')?.addEventListener('submit', event => {
+    event.preventDefault();
+    const input = document.querySelector('#host-pin');
+    if (input.value !== HOST_PIN) {
+      const error = document.querySelector('#host-pin-error');
+      error.textContent = 'That PIN isn’t right. Please try again.';
+      error.hidden = false;
+      input.setAttribute('aria-invalid', 'true');
+      input.value = '';
+      input.focus();
+      return;
+    }
+    hostUnlocked = true;
+    render();
+  });
   document.querySelector('#order-form')?.addEventListener('submit', event => {
     event.preventDefault(); const data = new FormData(event.target);
     mutate(() => { const order = placeOrder(state, { name: data.get('name'), count: Number(data.get('count')), temperature: data.get('temperature'), toppings: data.getAll('topping') });
@@ -84,6 +102,7 @@ function bindForms() {
 app.addEventListener('click', event => {
   const button = event.target.closest('[data-action]'); if (!button || button.disabled) return;
   const { action, id, pie, score } = button.dataset;
+  if (['finish', 'export', 'export-raw', 'reset', 'edit-pie'].includes(action) && (!hostUnlocked || route() !== 'setup')) return;
   if (action === 'dismiss') { notice = ''; render(); }
   if (action === 'increase' || action === 'decrease') { const input = document.querySelector('[name=count]'); input.value = Math.max(1, Math.min(availablePies(state).length, Number(input.value) + (action === 'increase' ? 1 : -1))); document.querySelector('#count-label').textContent = input.value; }
   if (action === 'close-dialog') { dialog = null; render(); }
@@ -106,6 +125,6 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && dialog.cancel) { dialog = null; render(); }
   if (event.key === 'Tab') { const items = [...document.querySelector('.modal').querySelectorAll('button, input:not([disabled])')]; const first = items[0], last = items.at(-1); if (event.shiftKey && (document.activeElement === first || document.activeElement.classList.contains('modal'))) { event.preventDefault(); last.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); } }
 });
-window.addEventListener('hashchange', () => { notice = ''; dialog = null; selectedScore = null; render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { hostUnlocked = false; notice = ''; dialog = null; selectedScore = null; render(); window.scrollTo(0, 0); });
 window.addEventListener('storage', event => { if (event.key === STORAGE_KEY) { try { if (!event.newValue) throw new Error('Saved challenge was removed in another tab. Reload before continuing.'); state = validateState(JSON.parse(event.newValue)); dialog = null; loadError = false; notice = 'Challenge updated in another tab.'; render(); } catch (err) { loadError = true; storageError = err.message; render(); } } });
 render();

@@ -6,3 +6,4 @@
 @media(prefers-reduced-motion:no-preference){.button,.choice span,.score-option{transition:background .15s,border-color .15s}.modal{animation:appear .18s ease-out}@keyframes appear{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}}
 
 .rating-guide{border-left:2px solid #c4ac74;padding-left:16px;margin:16px 0 24px}.rating-guide p{font-size:13px;color:var(--muted);margin:8px 0;line-height:1.6}.rating-guide strong{color:var(--green);margin-right:8px}
+.host-pin-card{max-width:420px}.host-pin-card .button{margin-top:24px}.pin-error{font-size:13px;color:#853c26;margin:14px 0 0}

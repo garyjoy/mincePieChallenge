@@ -1,9 +1,15 @@
 import { test, expect } from '@playwright/test';
 
+async function unlockHost(page) {
+  await page.getByLabel('Host PIN', { exact: true }).fill('555');
+  await page.getByRole('button', { name: 'Unlock Host setup', exact: true }).click();
+}
+
 test('a full tasting preserves blind results and reveals only when finished', async ({ page }) => {
   const errors = []; page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');
   await page.getByRole('link', { name: 'Host setup' }).first().click();
+  await unlockHost(page);
   for (const source of ['Tesco Finest', 'Waitrose', 'Homemade']) {
     await page.getByLabel('Source / description').fill(source);
     await page.getByLabel('Quantity', { exact: true }).fill('4');
@@ -47,6 +53,7 @@ test('a full tasting preserves blind results and reveals only when finished', as
   await expect(page.locator('.result-row').first()).toContainText('5.00');
   await expect(page.getByText('Tesco Finest')).toHaveCount(0);
   await page.getByRole('link', { name: 'Host setup' }).click();
+  await unlockHost(page);
   await page.getByRole('button', { name: 'Finish & reveal sources' }).click();
   await page.getByRole('button', { name: 'Finish & reveal', exact: true }).click();
   await expect(page.getByRole('heading', { name: /Tesco Finest/ })).toBeVisible();
@@ -59,6 +66,7 @@ test('a full tasting preserves blind results and reveals only when finished', as
 
 test('pending cancellation restores stock and fresh start clears data', async ({ page }) => {
   await page.goto('/#setup');
+  await unlockHost(page);
   await page.getByLabel('Source / description').fill('Test bakery');
   await page.getByLabel('Quantity', { exact: true }).fill('1');
   await page.getByRole('button', { name: 'Add pie +' }).click();
@@ -73,6 +81,7 @@ test('pending cancellation restores stock and fresh start clears data', async ({
   await page.getByRole('link', { name: 'Order pies', exact: true }).click();
   await expect(page.getByLabel('Your name', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Host setup' }).click();
+  await unlockHost(page);
   await page.getByRole('button', { name: 'Start a new challenge' }).click();
   await page.getByLabel('Type NEW to confirm').fill('NEW');
   await page.getByRole('button', { name: 'Start fresh', exact: true }).click();
@@ -81,6 +90,7 @@ test('pending cancellation restores stock and fresh start clears data', async ({
 
 test('backup download restores stock and orders after a reset', async ({ page }) => {
   await page.goto('/#setup');
+  await unlockHost(page);
   await page.getByLabel('Source / description').fill('Family recipe');
   await page.getByRole('button', { name: 'Add pie +' }).click();
   await page.getByRole('link', { name: 'Order pies', exact: true }).click();
@@ -88,6 +98,7 @@ test('backup download restores stock and orders after a reset', async ({ page })
   await page.getByRole('button', { name: 'Pick my mystery pies' }).click();
   await page.getByRole('button', { name: 'Lovely, thank you' }).click();
   await page.getByRole('link', { name: 'Host setup' }).click();
+  await unlockHost(page);
   const downloadEvent = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download backup', exact: true }).click();
   const download = await downloadEvent;
@@ -105,6 +116,7 @@ test('backup download restores stock and orders after a reset', async ({ page })
 
 test('storage failures roll back an order and never show a success confirmation', async ({ page }) => {
   await page.goto('/#setup');
+  await unlockHost(page);
   await page.getByLabel('Source / description').fill('Bakery');
   await page.getByRole('button', { name: 'Add pie +' }).click();
   await page.getByRole('link', { name: 'Order pies', exact: true }).click();
@@ -115,4 +127,31 @@ test('storage failures roll back an order and never show a success confirmation'
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('link', { name: /^Kitchen/ }).click();
   await expect(page.locator('.ticket')).toHaveCount(0);
+});
+
+
+test('Host setup requires the PIN on every visit and never renders sources while locked', async ({ page }) => {
+  await page.goto('/#setup');
+  await page.getByLabel('Host PIN', { exact: true }).fill('123');
+  await page.getByRole('button', { name: 'Unlock Host setup', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('That PIN isn’t right');
+  await expect(page.getByLabel('Source / description')).toHaveCount(0);
+  await unlockHost(page);
+  await page.getByLabel('Source / description').fill('Secret bakery');
+  await page.getByRole('button', { name: 'Add pie +' }).click();
+  await expect(page.getByText('Secret bakery', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Order pies', exact: true }).click();
+  await page.goBack();
+  await expect(page.getByLabel('Host PIN', { exact: true })).toBeVisible();
+  await expect(page.getByText('Secret bakery', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Download backup', exact: true })).toHaveCount(0);
+  await unlockHost(page);
+  await page.reload();
+  await expect(page.getByLabel('Host PIN', { exact: true })).toBeVisible();
+  await expect(page.getByText('Secret bakery', { exact: true })).toHaveCount(0);
+  await unlockHost(page);
+  await page.getByRole('link', { name: 'Results', exact: true }).click();
+  await page.getByRole('link', { name: 'Host setup' }).click();
+  await expect(page.getByLabel('Host PIN', { exact: true })).toBeVisible();
+  await expect(page.getByText('Secret bakery', { exact: true })).toHaveCount(0);
 });

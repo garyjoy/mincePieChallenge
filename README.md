@@ -13,7 +13,7 @@ Open the printed local URL. To use your iPad, put it on the same Wi-Fi as your M
 
 ## Party flow
 
-1. In **Host setup**, enter each plate number, source and quantity. Sources appear only on this screen until the challenge finishes. It is a convenience screen, not password protected.
+1. In **Host setup**, enter PIN `555`, then enter each plate number, source and quantity. Sources appear only on this screen until the challenge finishes. The PIN is requested on every visit, including after leaving and returning, using the back button or refreshing. It is a simple privacy gate with a hard-coded PIN, not server authentication.
 2. In **Order pies**, guests enter a name, choose a count, hot/cold and any combination of cream, custard and ice cream. Serving choices apply to the whole order. Each order draws distinct available varieties uniformly at random and immediately reserves one whole pie of each.
 3. In **Kitchen**, prepare the numbered pies and mark the order served. A pending order can be cancelled to return its stock.
 4. In **Score pies**, guests select their name and save a whole-number rating from 1–5 for each pie. 1/5 means one of the worst mince pies you’ve ever had; 5/5 means you want to leave the party immediately to buy some. Saved scores are final. Duplicate names are allowed; the host should encourage distinct names.
